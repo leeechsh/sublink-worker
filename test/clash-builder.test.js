@@ -8,6 +8,43 @@ import { sanitizeClashProxyGroups } from '../src/builders/helpers/clashConfigUti
 const t = createTranslator('zh-CN');
 
 describe('Clash Builder Tests', () => {
+  it('defaults GLOBAL to REJECT while keeping proxy nodes available in rule mode', async () => {
+    const input = 'ss://YWVzLTEyOC1nY206dGVzdA@example.com:443#Max-Test';
+    const builder = new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo');
+    const built = yaml.load(await builder.build());
+
+    expect(built.mode).toBe('rule');
+    expect(built['proxy-groups'].find(group => group.name === 'GLOBAL')).toEqual({
+      name: 'GLOBAL',
+      type: 'select',
+      'default-selected': 'REJECT',
+      'exclude-type': 'Direct|Compatible',
+      proxies: ['REJECT', 'Max-Test']
+    });
+  });
+
+  it('keeps an explicitly imported GLOBAL group', async () => {
+    const input = `
+proxies:
+  - name: custom-node
+    type: ss
+    server: example.com
+    port: 443
+    cipher: aes-128-gcm
+    password: test
+proxy-groups:
+  - name: GLOBAL
+    type: select
+    proxies: [REJECT, DIRECT]
+`;
+    const builder = new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo');
+    const built = yaml.load(await builder.build());
+
+    expect(built['proxy-groups'].filter(group => group.name === 'GLOBAL')).toEqual([
+      { name: 'GLOBAL', type: 'select', proxies: ['REJECT', 'DIRECT'] }
+    ]);
+  });
+
   it('generates only a mixed proxy port and enables TCP concurrency by default', async () => {
     const builder = new ClashConfigBuilder('', 'minimal', [], null, 'zh-CN', 'mihomo');
     const built = yaml.load(await builder.build());

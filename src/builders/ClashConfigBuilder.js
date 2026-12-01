@@ -796,6 +796,23 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         return generateRules(this.selectedRules, this.customRules);
     }
 
+    addGlobalGroup() {
+        if (this.hasProxyGroup('GLOBAL')) return;
+
+        // Refer to nodes directly so a rule group's DIRECT selection cannot affect Global mode.
+        const providers = this.getExistingProviderNames();
+        const group = {
+            name: 'GLOBAL',
+            type: 'select',
+            'default-selected': 'REJECT',
+            'exclude-type': 'Direct|Compatible',
+            proxies: uniqueNames(['REJECT', ...this.getProxyList()])
+        };
+
+        if (providers.length > 0) group.use = providers;
+        this.config['proxy-groups'].push(group);
+    }
+
     formatConfig() {
         const rules = this.generateRules();
         const useMrs = supportsMrsFormat(this.userAgent);
@@ -814,6 +831,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
             };
         }
 
+        this.addGlobalGroup();
         sanitizeClashProxyGroups(this.config);
         this.validateProxyGroups();
 

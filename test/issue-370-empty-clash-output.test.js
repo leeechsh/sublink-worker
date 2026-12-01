@@ -78,6 +78,12 @@ describe('Issues #370/#373/#277 - remote subscription decode and empty Clash out
 
         const autoSelect = built['proxy-groups'].find(group => group.name === '⚡ 自动选择');
         expect(autoSelect.use).toEqual([providerName]);
+        const global = built['proxy-groups'].find(group => group.name === 'GLOBAL');
+        expect(global).toMatchObject({
+            use: [providerName],
+            'default-selected': 'REJECT',
+            proxies: ['REJECT']
+        });
         expectNoEmptyUrlTestGroup(built);
     });
 
@@ -97,6 +103,7 @@ describe('Issues #370/#373/#277 - remote subscription decode and empty Clash out
 
         expect(autoSelect).toBeUndefined();
         expect(nodeSelect.proxies).toEqual(['DIRECT', 'REJECT']);
+        expect(built['proxy-groups'].find(group => group.name === 'GLOBAL').proxies).toEqual(['REJECT']);
         expectNoEmptyUrlTestGroup(built);
     });
 });
