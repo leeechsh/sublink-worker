@@ -1,5 +1,10 @@
 import { CLASH_RULE_MIRROR_BASE_URL } from './ruleUrls.js';
 
+const ALIDNS_PRIMARY_DOH = 'https://223.5.5.5/dns-query';
+const BOOTSTRAP_DOH = [ALIDNS_PRIMARY_DOH, 'https://223.6.6.6/dns-query'];
+const DOMESTIC_DOH = [`${ALIDNS_PRIMARY_DOH}#DIRECT`, 'https://doh.pub/dns-query#DIRECT'];
+const OVERSEAS_DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
+
 /**
  * Clash Configuration
  * Base configuration template for Clash client
@@ -67,41 +72,18 @@ export const CLASH_CONFIG = {
 			'RULE-SET,fake-ip-real,real-ip',
 			'MATCH,fake-ip'
 		],
-		// 1. Bootstrap DNS：用于解析 DoH 服务器本身的域名（必须是 IP 或能直接到达的）
-		'default-nameserver': [
-			'223.5.5.5',
-			'119.29.29.29'
-		],
-		// 2. 默认使用国内 DoH；境外域名由 nameserver-policy 分流到境外 DoH
-		'nameserver': [
-			'https://223.5.5.5/dns-query',
-			'https://120.53.53.53/dns-query'
-		],
+		// Use IP endpoints so bootstrap needs no prior DNS lookup.
+		'default-nameserver': BOOTSTRAP_DOH,
+		'nameserver': DOMESTIC_DOH,
 		// Prefer domestic DNS for domains shared by the CN and Microsoft rule sets.
 		'nameserver-policy': {
-			'rule-set:cn,private,apple': [
-				'https://223.5.5.5/dns-query',
-				'https://120.53.53.53/dns-query'
-			],
-			'rule-set:microsoft': [
-				'https://cloudflare-dns.com/dns-query',
-				'https://dns.google/dns-query'
-			],
-			'rule-set:geolocation-!cn': [
-				'https://cloudflare-dns.com/dns-query',
-				'https://dns.google/dns-query'
-			]
+			'rule-set:cn,private,apple': DOMESTIC_DOH,
+			'rule-set:microsoft': OVERSEAS_DOH,
+			'rule-set:geolocation-!cn': OVERSEAS_DOH
 		},
-		// 专门用于解析代理节点域名，避免鸡蛋问题
-		'proxy-server-nameserver': [
-			'https://223.5.5.5/dns-query',
-			'https://120.53.53.53/dns-query'
-		],
-		// 解析到最后发现是直连则走此 DNS
-		'direct-nameserver': [
-			'https://223.5.5.5/dns-query',
-			'https://120.53.53.53/dns-query'
-		],
+		// Resolve node hostnames before a proxy connection is available.
+		'proxy-server-nameserver': BOOTSTRAP_DOH.map(url => `${url}#DIRECT`),
+		'direct-nameserver': DOMESTIC_DOH,
 		// Keep DIRECT resolution consistent with domain-specific DNS policies.
 		'direct-nameserver-follow-policy': true
 

@@ -16,10 +16,15 @@ describe('Clash DNS and routing defaults', () => {
             asn: 'https://gh.ieee.dpdns.org/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb'
         });
     });
-    it('uses rule-based fake IP filtering and redundant DoH resolvers', () => {
-        const dns = CLASH_CONFIG.dns;
+    it('emits encrypted DNS with direct domestic upstreams and ordered DNS policies', async () => {
+        const builder = new ClashConfigBuilder('', 'balanced', [], null, 'zh-CN', 'mihomo');
+        const { dns } = yaml.load(await builder.build());
+        const bootstrap = ['https://223.5.5.5/dns-query', 'https://223.6.6.6/dns-query'];
+        const domestic = ['https://223.5.5.5/dns-query#DIRECT', 'https://doh.pub/dns-query#DIRECT'];
+        const overseas = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
 
         expect(dns['cache-algorithm']).toBe('arc');
+        expect(dns['respect-rules']).toBe(true);
         expect(dns['fake-ip-filter-mode']).toBe('rule');
         expect(dns['fake-ip-filter']).toEqual([
             'RULE-SET,private,real-ip',
@@ -27,15 +32,14 @@ describe('Clash DNS and routing defaults', () => {
             'MATCH,fake-ip'
         ]);
         expect(Object.entries(dns['nameserver-policy'])).toEqual([
-            ['rule-set:cn,private,apple', ['https://223.5.5.5/dns-query', 'https://120.53.53.53/dns-query']],
-            ['rule-set:microsoft', ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query']],
-            ['rule-set:geolocation-!cn', ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query']]
+            ['rule-set:cn,private,apple', domestic],
+            ['rule-set:microsoft', overseas],
+            ['rule-set:geolocation-!cn', overseas]
         ]);
-        expect(dns['proxy-server-nameserver']).toEqual([
-            'https://223.5.5.5/dns-query',
-            'https://120.53.53.53/dns-query'
-        ]);
-        expect(dns['direct-nameserver']).toEqual(dns['proxy-server-nameserver']);
+        expect(dns['default-nameserver']).toEqual(bootstrap);
+        expect(dns['nameserver']).toEqual(domestic);
+        expect(dns['proxy-server-nameserver']).toEqual(bootstrap.map(url => `${url}#DIRECT`));
+        expect(dns['direct-nameserver']).toEqual(domestic);
         expect(dns['direct-nameserver-follow-policy']).toBe(true);
     });
 
