@@ -799,18 +799,35 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     addGlobalGroup() {
         if (this.hasProxyGroup('GLOBAL')) return;
 
-        // Refer to nodes directly so a rule group's DIRECT selection cannot affect Global mode.
+        const groups = this.config['proxy-groups'];
+        const groupMembers = new Map(groups
+            .filter(group => typeof group?.name === 'string')
+            .map(group => [group.name.trim(), Array.isArray(group.proxies) ? uniqueNames(group.proxies) : []]));
+        // Including a group that already depends on GLOBAL would make the profile unloadable.
+        const excludedGroups = new Set(['GLOBAL']);
+        let previousSize;
+        do {
+            previousSize = excludedGroups.size;
+            for (const [name, members] of groupMembers) {
+                if (members.some(member => excludedGroups.has(member))) {
+                    excludedGroups.add(name);
+                }
+            }
+        } while (excludedGroups.size > previousSize);
+
+        // Dashboards use GLOBAL's member order to lay out the policy groups.
+        const groupNames = [...groupMembers.keys()].filter(name => !excludedGroups.has(name));
         const providers = this.getExistingProviderNames();
         const group = {
             name: 'GLOBAL',
             type: 'select',
             'default-selected': 'REJECT',
             'exclude-type': 'Direct|Compatible',
-            proxies: uniqueNames(['REJECT', ...this.getProxyList()])
+            proxies: uniqueNames(['REJECT', ...groupNames, ...this.getProxyList()])
         };
 
         if (providers.length > 0) group.use = providers;
-        this.config['proxy-groups'].push(group);
+        groups.push(group);
     }
 
     formatConfig() {

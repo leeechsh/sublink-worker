@@ -8,19 +8,40 @@ import { sanitizeClashProxyGroups } from '../src/builders/helpers/clashConfigUti
 const t = createTranslator('zh-CN');
 
 describe('Clash Builder Tests', () => {
-  it('defaults GLOBAL to REJECT while keeping proxy nodes available in rule mode', async () => {
+  it('defaults GLOBAL to REJECT and lists strategy groups in YAML order', async () => {
     const input = 'ss://YWVzLTEyOC1nY206dGVzdA@example.com:443#Max-Test';
     const builder = new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo');
     const built = yaml.load(await builder.build());
+    const groupNames = built['proxy-groups'].filter(group => group.name !== 'GLOBAL').map(group => group.name);
 
     expect(built.mode).toBe('rule');
+    expect(groupNames[0]).toBe('🚀 节点选择');
     expect(built['proxy-groups'].find(group => group.name === 'GLOBAL')).toEqual({
       name: 'GLOBAL',
       type: 'select',
       'default-selected': 'REJECT',
       'exclude-type': 'Direct|Compatible',
-      proxies: ['REJECT', 'Max-Test']
+      proxies: ['REJECT', ...groupNames, 'Max-Test']
     });
+  });
+
+  it('excludes groups that depend on GLOBAL from its member list', async () => {
+    const base = {
+      proxies: [],
+      'proxy-groups': [
+        { name: 'Parent', type: 'select', proxies: ['Child'] },
+        { name: 'Child', type: 'select', proxies: ['GLOBAL'] },
+        { name: 'Independent', type: 'select', proxies: ['DIRECT'] }
+      ]
+    };
+    const builder = new ClashConfigBuilder('', 'minimal', [], base, 'zh-CN', 'mihomo');
+    const built = yaml.load(await builder.build());
+    const globalGroup = built['proxy-groups'].find(group => group.name === 'GLOBAL');
+
+    expect(globalGroup.proxies).toContain('Independent');
+    expect(globalGroup.proxies).not.toContain('Parent');
+    expect(globalGroup.proxies).not.toContain('Child');
+    expect(built['proxy-groups'].find(group => group.name === 'Child').proxies).toEqual(['GLOBAL']);
   });
 
   it('keeps an explicitly imported GLOBAL group', async () => {
