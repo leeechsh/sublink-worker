@@ -12,13 +12,13 @@ export const UNIFIED_RULES = [
 		ip_rules: ['private']
 	},
 	{
-		name: 'Custom Direct',
-		site_rules: ['custom-direct'],
+		name: 'Custom Proxy',
+		site_rules: ['custom-proxy'],
 		ip_rules: []
 	},
 	{
-		name: 'Custom Proxy',
-		site_rules: ['custom-proxy'],
+		name: 'Custom Direct',
+		site_rules: ['custom-direct'],
 		ip_rules: []
 	},
 	{

@@ -88,14 +88,14 @@ describe('Clash DNS and routing defaults', () => {
         }
     );
 
-    it('puts private and custom direct rules before custom proxy rules', () => {
+    it('puts custom proxy rules before custom direct rules while prioritizing private traffic', () => {
         const rules = emitClashRules(generateRules('minimal'), translate);
 
         expect(rules.slice(0, 4)).toEqual([
             'RULE-SET,private,Private',
             'RULE-SET,private-ip,Private,no-resolve',
-            'RULE-SET,custom-direct,Custom Direct',
-            'RULE-SET,custom-proxy,Custom Proxy'
+            'RULE-SET,custom-proxy,Custom Proxy',
+            'RULE-SET,custom-direct,Custom Direct'
         ]);
         expect(rules.indexOf('RULE-SET,private-ip,Private,no-resolve'))
             .toBeLessThan(rules.indexOf('RULE-SET,cn-ip,Location:CN,no-resolve'));
