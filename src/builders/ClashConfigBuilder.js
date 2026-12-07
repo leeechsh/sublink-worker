@@ -833,7 +833,9 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     formatConfig() {
         const rules = this.generateRules();
         const useMrs = supportsMrsFormat(this.userAgent);
-        const { site_rule_providers, ip_rule_providers } = generateClashRuleSets(this.selectedRules, this.customRules, useMrs);
+        const { site_rule_providers, ip_rule_providers } = generateClashRuleSets(
+            this.selectedRules, this.customRules, useMrs, this.config.dns?.['nameserver-policy'] ?? {}
+        );
         this.config['rule-providers'] = {
             ...site_rule_providers,
             ...ip_rule_providers

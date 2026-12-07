@@ -3,7 +3,7 @@
  * Functions for generating rules and rule sets
  */
 
-import { UNIFIED_RULES, PREDEFINED_RULE_SETS } from './rules.js';
+import { UNIFIED_RULES, PREDEFINED_RULE_SETS, CLASH_SITE_RULE_SETS } from './rules.js';
 import { CLASH_CONFIG } from './clashConfig.js';
 import { SITE_RULE_SET_BASE_URL, IP_RULE_SET_BASE_URL, CLASH_SITE_RULE_SET_BASE_URL, CLASH_IP_RULE_SET_BASE_URL } from './ruleUrls.js';
 import { CLASH_FAKE_IP_REAL_RULE_URL, getCustomSiteRuleSource } from './customRemoteRuleSources.js';
@@ -150,7 +150,10 @@ export function generateRuleSets(selectedRules = [], customRules = []) {
 }
 
 // Generate rule sets for Clash using .mrs format
-export function generateClashRuleSets(selectedRules = [], customRules = [], useMrs = true) {
+export function generateClashRuleSets(
+	selectedRules = [], customRules = [], useMrs = true,
+	nameserverPolicy = CLASH_CONFIG.dns['nameserver-policy']
+) {
 	if (typeof selectedRules === 'string' && PREDEFINED_RULE_SETS[selectedRules]) {
 		selectedRules = PREDEFINED_RULE_SETS[selectedRules];
 	}
@@ -176,10 +179,10 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 	});
 
 	// DNS policies still need their providers when the corresponding routes are disabled.
-	for (const policy of Object.keys(CLASH_CONFIG.dns['nameserver-policy'])) {
+	for (const policy of Object.keys(nameserverPolicy)) {
 		if (!policy.startsWith('rule-set:')) continue;
-		for (const name of policy.slice('rule-set:'.length).split(',')) {
-			siteRuleSets.add(name);
+		for (const name of toStringArray(policy.slice('rule-set:'.length))) {
+			if (Object.hasOwn(CLASH_SITE_RULE_SETS, name)) siteRuleSets.add(name);
 		}
 	}
 

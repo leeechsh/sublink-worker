@@ -2,8 +2,8 @@ import { CLASH_RULE_MIRROR_BASE_URL } from './ruleUrls.js';
 
 const ALIDNS_PRIMARY_DOH = 'https://223.5.5.5/dns-query';
 const BOOTSTRAP_DOH = [ALIDNS_PRIMARY_DOH, 'https://223.6.6.6/dns-query'];
-const DOMESTIC_DOH = [`${ALIDNS_PRIMARY_DOH}#DIRECT`, 'https://doh.pub/dns-query#DIRECT'];
-const OVERSEAS_DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
+const DOMESTIC_POLICY_DNS = ['system', ALIDNS_PRIMARY_DOH];
+const OVERSEAS_POLICY_DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
 
 /**
  * Clash Configuration
@@ -65,7 +65,9 @@ export const CLASH_CONFIG = {
 		'ipv6': false,
 		'cache-algorithm': 'arc',
 		'respect-rules': true,
+		'prefer-h3': false,
 		'enhanced-mode': 'fake-ip',
+		'fake-ip-range': '198.18.0.1/16',
 		'fake-ip-filter-mode': 'rule',
 		'fake-ip-filter': [
 			'RULE-SET,private,real-ip',
@@ -74,18 +76,19 @@ export const CLASH_CONFIG = {
 		],
 		// Use IP endpoints so bootstrap needs no prior DNS lookup.
 		'default-nameserver': BOOTSTRAP_DOH,
-		'nameserver': DOMESTIC_DOH,
-		// Prefer domestic DNS for domains shared by the CN and Microsoft rule sets.
+		'nameserver': [ALIDNS_PRIMARY_DOH, 'https://doh.pub/dns-query'],
+		// Prefer the domestic DNS policy when both custom rule sets contain a domain.
 		'nameserver-policy': {
-			'rule-set:cn,private,apple': DOMESTIC_DOH,
-			'rule-set:microsoft': OVERSEAS_DOH,
-			'rule-set:geolocation-!cn': OVERSEAS_DOH
+			'rule-set:private': ['system'],
+			'rule-set:custom-direct': DOMESTIC_POLICY_DNS,
+			'rule-set:custom-proxy': OVERSEAS_POLICY_DOH,
+			'rule-set:cn,geolocation-cn,apple': DOMESTIC_POLICY_DNS,
+			'rule-set:geolocation-!cn': OVERSEAS_POLICY_DOH
 		},
 		// Resolve node hostnames before a proxy connection is available.
-		'proxy-server-nameserver': BOOTSTRAP_DOH.map(url => `${url}#DIRECT`),
-		'direct-nameserver': DOMESTIC_DOH,
-		// Keep DIRECT resolution consistent with domain-specific DNS policies.
-		'direct-nameserver-follow-policy': true
+		'proxy-server-nameserver': BOOTSTRAP_DOH,
+		'direct-nameserver': DOMESTIC_POLICY_DNS,
+		'direct-nameserver-follow-policy': false
 
 	},
 		'proxies': [],

@@ -16,15 +16,20 @@ describe('Clash DNS and routing defaults', () => {
             asn: 'https://gh.ieee.dpdns.org/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb'
         });
     });
-    it('emits encrypted DNS with direct domestic upstreams and ordered DNS policies', async () => {
+    it('emits domestic default DoH, independent direct DNS and ordered DNS policies', async () => {
         const builder = new ClashConfigBuilder('', 'balanced', [], null, 'zh-CN', 'mihomo');
         const { dns } = yaml.load(await builder.build());
         const bootstrap = ['https://223.5.5.5/dns-query', 'https://223.6.6.6/dns-query'];
-        const domestic = ['https://223.5.5.5/dns-query#DIRECT', 'https://doh.pub/dns-query#DIRECT'];
-        const overseas = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
+        const domesticPolicy = ['system', 'https://223.5.5.5/dns-query'];
+        const overseasPolicy = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
 
+        expect(dns.enable).toBe(true);
+        expect(dns.ipv6).toBe(false);
         expect(dns['cache-algorithm']).toBe('arc');
         expect(dns['respect-rules']).toBe(true);
+        expect(dns['prefer-h3']).toBe(false);
+        expect(dns['enhanced-mode']).toBe('fake-ip');
+        expect(dns['fake-ip-range']).toBe('198.18.0.1/16');
         expect(dns['fake-ip-filter-mode']).toBe('rule');
         expect(dns['fake-ip-filter']).toEqual([
             'RULE-SET,private,real-ip',
@@ -32,15 +37,17 @@ describe('Clash DNS and routing defaults', () => {
             'MATCH,fake-ip'
         ]);
         expect(Object.entries(dns['nameserver-policy'])).toEqual([
-            ['rule-set:cn,private,apple', domestic],
-            ['rule-set:microsoft', overseas],
-            ['rule-set:geolocation-!cn', overseas]
+            ['rule-set:private', ['system']],
+            ['rule-set:custom-direct', domesticPolicy],
+            ['rule-set:custom-proxy', overseasPolicy],
+            ['rule-set:cn,geolocation-cn,apple', domesticPolicy],
+            ['rule-set:geolocation-!cn', overseasPolicy]
         ]);
         expect(dns['default-nameserver']).toEqual(bootstrap);
-        expect(dns['nameserver']).toEqual(domestic);
-        expect(dns['proxy-server-nameserver']).toEqual(bootstrap.map(url => `${url}#DIRECT`));
-        expect(dns['direct-nameserver']).toEqual(domestic);
-        expect(dns['direct-nameserver-follow-policy']).toBe(true);
+        expect(dns['nameserver']).toEqual(['https://223.5.5.5/dns-query', 'https://doh.pub/dns-query']);
+        expect(dns['proxy-server-nameserver']).toEqual(bootstrap);
+        expect(dns['direct-nameserver']).toEqual(domesticPolicy);
+        expect(dns['direct-nameserver-follow-policy']).toBe(false);
     });
 
     it('enables Clash sniffer with the configured protocol and domain policies', () => {
@@ -126,9 +133,25 @@ describe('Clash DNS and routing defaults', () => {
         const builder = new ClashConfigBuilder('', ['Github'], [], null, 'zh-CN', 'mihomo');
         const config = yaml.load(await builder.build());
 
-        for (const name of ['microsoft', 'cn', 'private', 'apple', 'geolocation-!cn']) {
+        for (const name of ['private', 'custom-direct', 'custom-proxy', 'cn', 'geolocation-cn', 'apple', 'geolocation-!cn']) {
             expect(config['rule-providers'][name]).toMatchObject({ behavior: 'domain', format: 'mrs' });
             expect(config.rules.some(rule => rule.startsWith(`RULE-SET,${name},`))).toBe(false);
         }
+        expect(config['rule-providers']).not.toHaveProperty('microsoft');
+    });
+
+    it('keeps providers referenced by a saved DNS policy that used the previous defaults', async () => {
+        const nameserverPolicy = {
+            'rule-set:cn,private,apple': ['https://223.5.5.5/dns-query#DIRECT'],
+            'rule-set:microsoft': ['https://cloudflare-dns.com/dns-query'],
+            'rule-set:geolocation-!cn': ['https://dns.google/dns-query']
+        };
+        const base = { ...CLASH_CONFIG, dns: { ...CLASH_CONFIG.dns, 'nameserver-policy': nameserverPolicy } };
+        const builder = new ClashConfigBuilder('', ['Github'], [], base, 'zh-CN', 'mihomo');
+        const config = yaml.load(await builder.build());
+
+        expect(config.dns['nameserver-policy']).toEqual(nameserverPolicy);
+        expect(config['rule-providers']).toHaveProperty('microsoft');
+        expect(config['rule-providers']).toHaveProperty('geolocation-!cn');
     });
 });
