@@ -49,19 +49,20 @@ describe('Issue #334: rule-provider key collision fix', () => {
     expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,google,.*谷歌/));
     // IP rules use -ip suffixed key
     expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,google-ip,.*谷歌.*no-resolve/));
+    expect(config.rules).toContain('RULE-SET,telegram-ip,📲 电报消息,no-resolve');
     // Non-China should still work
     expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,geolocation-!cn,.*非中国/));
   });
 
-  it('google domain rule should come before non-china rule', async () => {
+  it.each(['google', 'telegram'])('%s domain rule should come before non-china rule', async (provider) => {
     const builder = new ClashConfigBuilder(SS_INPUT, 'balanced', [], null, 'zh-CN', 'mihomo/1.0');
     const yamlText = await builder.build();
     const config = yaml.load(yamlText);
 
-    const googleIdx = config.rules.findIndex(r => r.match(/^RULE-SET,google,/));
+    const domainIdx = config.rules.findIndex(r => r.startsWith(`RULE-SET,${provider},`));
     const nonChinaIdx = config.rules.findIndex(r => r.includes('geolocation-!cn'));
-    expect(googleIdx).toBeGreaterThan(-1);
+    expect(domainIdx).toBeGreaterThan(-1);
     expect(nonChinaIdx).toBeGreaterThan(-1);
-    expect(googleIdx).toBeLessThan(nonChinaIdx);
+    expect(domainIdx).toBeLessThan(nonChinaIdx);
   });
 });

@@ -53,7 +53,7 @@ export const UNIFIED_RULES = [
 	},
 	{
 		name: 'Telegram',
-		site_rules: [],
+		site_rules: ['telegram'],
 		ip_rules: ['telegram']
 	},
 	{
