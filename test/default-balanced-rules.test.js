@@ -57,14 +57,14 @@ describe('default rule selection', () => {
         expect(apple.proxies).toContain('🚀 节点选择');
     });
 
-    it('defaults unmatched traffic to DIRECT while keeping proxy choices', async () => {
+    it('defaults unmatched traffic to the proxy while keeping a direct choice', async () => {
         const input = 'ss://YWVzLTEyOC1nY206cGFzc3dvcmQ@example.com:443#Test';
         const builder = new ClashConfigBuilder(input, undefined, [], null, 'zh-CN', 'mihomo/1.19');
         await builder.build();
         const fallback = builder.config['proxy-groups'].find(group => group.name === '🐟 漏网之鱼');
 
-        expect(fallback.proxies[0]).toBe('DIRECT');
-        expect(fallback.proxies).toContain('🚀 节点选择');
+        expect(fallback.proxies[0]).toBe('🚀 节点选择');
+        expect(fallback.proxies).toContain('DIRECT');
         expect(fallback.proxies).toContain('REJECT');
     });
 });

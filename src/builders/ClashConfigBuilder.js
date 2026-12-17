@@ -581,9 +581,14 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         const name = this.t('outboundNames.Fall Back');
         if (this.hasProxyGroup(name)) return;
         const selectableProxies = this.buildSelectGroupMembers(proxyList);
+        // Without the China rules, a proxy default would also capture all domestic traffic.
+        const hasChinaRules = this.generateRules().some(rule => rule.outbound === 'Location:CN');
+        const defaultProxies = hasChinaRules
+            ? selectableProxies
+            : ['DIRECT', ...selectableProxies.filter(proxy => proxy !== 'DIRECT')];
         const proxies = this.tieredGroups
             ? this.getTieredBusinessMembers('Fall Back').concat(['REJECT'])
-            : ['DIRECT', ...selectableProxies.filter(proxy => proxy !== 'DIRECT')];
+            : defaultProxies;
         const group = {
             type: "select",
             name,

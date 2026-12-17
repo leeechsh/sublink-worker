@@ -283,7 +283,8 @@ export class BaseConfigBuilder {
 
     /**
      * Merge DNS configuration with intelligent array merging
-     * Arrays like nameserver, fallback, fake-ip-filter are merged instead of overwritten
+     * Arrays like nameserver and fallback are merged instead of overwritten
+     * fake-ip-filter is merged only when both sides use the same unordered mode
      * @param {object} existing - Existing DNS config
      * @param {object} incoming - Incoming DNS config to merge
      * @returns {object} - Merged DNS config
@@ -296,8 +297,15 @@ export class BaseConfigBuilder {
         const result = deepCopy(existing);
         // Array fields that should be merged instead of overwritten
         const mergeableArrayKeys = new Set(['nameserver', 'fallback', 'fake-ip-filter']);
+        // The mode defines the filter syntax, and ordered rules stop at MATCH, so keep the pair intact.
+        const filterMode = dns => dns['fake-ip-filter-mode'] ?? 'blacklist';
+        const keepFakeIpFilter = Array.isArray(existing['fake-ip-filter'])
+            && (filterMode(existing) === 'rule' || filterMode(incoming) !== filterMode(existing));
 
         Object.entries(incoming).forEach(([key, value]) => {
+            if (keepFakeIpFilter && (key === 'fake-ip-filter' || key === 'fake-ip-filter-mode')) {
+                return;
+            }
             if (mergeableArrayKeys.has(key) && Array.isArray(value)) {
                 if (Array.isArray(result[key])) {
                     // Merge arrays and deduplicate

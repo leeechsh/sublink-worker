@@ -16,8 +16,13 @@ export const CLASH_CONFIG = {
 	'tcp-concurrent': true,
 	'mode': 'rule',
 	'log-level': 'info',
+	// Keep domain mappings so cached fake IPs stay valid after a restart.
+	'profile': {
+		'store-fake-ip': true
+	},
 	'geodata-mode': true,
-	'geo-auto-update': true,
+	// Generated rules use rule providers, so GEO databases need no scheduled updates.
+	'geo-auto-update': false,
 	'geodata-loader': 'standard',
 	'geo-update-interval': 24,
 	'sniffer': {
@@ -45,8 +50,7 @@ export const CLASH_CONFIG = {
 			'+.apple.com',
 			'dlg.io.mi.com',
 			'+.oray.com',
-			'+.sunlogin.net',
-			'+.push.apple.com'
+			'+.sunlogin.net'
 		],
 		'parse-pure-ip': true,
 		'force-dns-mapping': false

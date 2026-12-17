@@ -16,6 +16,14 @@ describe('Clash DNS and routing defaults', () => {
             asn: 'https://gh.ieee.dpdns.org/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb'
         });
     });
+    it('persists fake IPs and disables unused GEO database updates', async () => {
+        const builder = new ClashConfigBuilder('', 'balanced', [], null, 'zh-CN', 'mihomo');
+        const config = yaml.load(await builder.build());
+
+        expect(config.profile).toEqual({ 'store-fake-ip': true });
+        expect(config['geo-auto-update']).toBe(false);
+    });
+
     it('emits domestic default DoH, independent direct DNS and ordered DNS policies', async () => {
         const builder = new ClashConfigBuilder('', 'balanced', [], null, 'zh-CN', 'mihomo');
         const { dns } = yaml.load(await builder.build());
@@ -69,8 +77,7 @@ describe('Clash DNS and routing defaults', () => {
             '+.apple.com',
             'dlg.io.mi.com',
             '+.oray.com',
-            '+.sunlogin.net',
-            '+.push.apple.com'
+            '+.sunlogin.net'
         ]);
         expect(sniffer['parse-pure-ip']).toBe(true);
         expect(sniffer['force-dns-mapping']).toBe(false);
@@ -105,7 +112,38 @@ describe('Clash DNS and routing defaults', () => {
             'RULE-SET,custom-direct,Custom Direct'
         ]);
         expect(rules.indexOf('RULE-SET,private-ip,Private,no-resolve'))
-            .toBeLessThan(rules.indexOf('RULE-SET,cn-ip,Location:CN,no-resolve'));
+            .toBeLessThan(rules.indexOf('RULE-SET,cn-ip,Location:CN'));
+    });
+
+    it('resolves unlisted domains only for the China IP rule', () => {
+        const ipRules = emitClashRules(generateRules('balanced'), translate)
+            .filter(rule => /^RULE-SET,[^,]+-ip,/.test(rule));
+
+        expect(ipRules).toContain('RULE-SET,cn-ip,Location:CN');
+        expect(ipRules.filter(rule => !rule.endsWith(',no-resolve'))).toEqual(['RULE-SET,cn-ip,Location:CN']);
+    });
+
+    it('keeps unmatched traffic direct when the China rules are not selected', async () => {
+        const builder = new ClashConfigBuilder('', ['Github'], [], null, 'zh-CN', 'mihomo');
+        const config = yaml.load(await builder.build());
+
+        expect(config['proxy-groups'].find(group => group.name === '🐟 漏网之鱼').proxies[0]).toBe('DIRECT');
+    });
+
+    it.each(['blacklist', 'rule'])('keeps ordered fake IP rules when a subscription uses %s mode', async mode => {
+        const input = yaml.dump({
+            proxies: [{ name: 'Node-A', type: 'ss', server: 'a.example.com', port: 443, cipher: 'aes-128-gcm', password: 'test' }],
+            dns: {
+                nameserver: ['1.1.1.1'],
+                'fake-ip-filter-mode': mode,
+                'fake-ip-filter': mode === 'rule' ? ['DOMAIN-SUFFIX,lan,real-ip', 'MATCH,fake-ip'] : ['*.lan']
+            }
+        });
+        const { dns } = yaml.load(await new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo').build());
+
+        expect(dns['fake-ip-filter-mode']).toBe('rule');
+        expect(dns['fake-ip-filter']).toEqual(CLASH_CONFIG.dns['fake-ip-filter']);
+        expect(dns.nameserver).toContain('1.1.1.1');
     });
 
     it('uses the independent Cloudflare rule mirror', () => {

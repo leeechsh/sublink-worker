@@ -51,7 +51,9 @@ export function emitClashRules(rules = [], translator) {
         .filter(rule => Array.isArray(rule.ip_rules) && rule.ip_rules[0])
         .forEach(rule => {
             rule.ip_rules.forEach(ip => {
-                results.push(`RULE-SET,${ip}-ip,${translator('outboundNames.' + rule.outbound)},no-resolve`);
+                // Resolve unlisted domains here so domestic sites stay direct while the fallback uses a proxy.
+                const option = rule.outbound === 'Location:CN' && ip === 'cn' ? '' : ',no-resolve';
+                results.push(`RULE-SET,${ip}-ip,${translator('outboundNames.' + rule.outbound)}${option}`);
             });
         });
 
