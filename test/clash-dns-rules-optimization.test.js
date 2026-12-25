@@ -24,12 +24,12 @@ describe('Clash DNS and routing defaults', () => {
         expect(config['geo-auto-update']).toBe(false);
     });
 
-    it('emits domestic default DoH, independent direct DNS and ordered DNS policies', async () => {
+    it('emits unbound overseas default DoH, independent direct DNS and ordered DNS policies', async () => {
         const builder = new ClashConfigBuilder('', 'balanced', [], null, 'zh-CN', 'mihomo');
-        const { dns } = yaml.load(await builder.build());
+        const { dns, rules } = yaml.load(await builder.build());
         const bootstrap = ['https://223.5.5.5/dns-query', 'https://223.6.6.6/dns-query'];
-        const domesticPolicy = ['system', 'https://223.5.5.5/dns-query'];
-        const overseasPolicy = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
+        const domesticPolicy = bootstrap.map(url => `${url}#DIRECT`);
+        const overseasPolicy = ['https://1.1.1.1/dns-query', 'https://8.8.8.8/dns-query'];
 
         expect(dns.enable).toBe(true);
         expect(dns.ipv6).toBe(false);
@@ -48,14 +48,14 @@ describe('Clash DNS and routing defaults', () => {
             ['rule-set:private', ['system']],
             ['rule-set:custom-direct', domesticPolicy],
             ['rule-set:custom-proxy', overseasPolicy],
-            ['rule-set:cn,geolocation-cn,apple', domesticPolicy],
-            ['rule-set:geolocation-!cn', overseasPolicy]
+            ['rule-set:cn,geolocation-cn,apple', domesticPolicy]
         ]);
         expect(dns['default-nameserver']).toEqual(bootstrap);
-        expect(dns['nameserver']).toEqual(['https://223.5.5.5/dns-query', 'https://doh.pub/dns-query']);
-        expect(dns['proxy-server-nameserver']).toEqual(bootstrap);
+        expect(dns['nameserver']).toEqual(overseasPolicy);
+        expect(dns['proxy-server-nameserver']).toEqual(domesticPolicy);
         expect(dns['direct-nameserver']).toEqual(domesticPolicy);
-        expect(dns['direct-nameserver-follow-policy']).toBe(false);
+        expect(dns).not.toHaveProperty('direct-nameserver-follow-policy');
+        expect(rules).toContainEqual(expect.stringMatching(/^RULE-SET,geolocation-!cn,/));
     });
 
     it('enables Clash sniffer with the configured protocol and domain policies', () => {
@@ -139,7 +139,7 @@ describe('Clash DNS and routing defaults', () => {
                 'fake-ip-filter': mode === 'rule' ? ['DOMAIN-SUFFIX,lan,real-ip', 'MATCH,fake-ip'] : ['*.lan']
             }
         });
-        const { dns } = yaml.load(await new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo').build());
+        const { dns, rules } = yaml.load(await new ClashConfigBuilder(input, 'minimal', [], null, 'zh-CN', 'mihomo').build());
 
         expect(dns['fake-ip-filter-mode']).toBe('rule');
         expect(dns['fake-ip-filter']).toEqual(CLASH_CONFIG.dns['fake-ip-filter']);
@@ -171,10 +171,11 @@ describe('Clash DNS and routing defaults', () => {
         const builder = new ClashConfigBuilder('', ['Github'], [], null, 'zh-CN', 'mihomo');
         const config = yaml.load(await builder.build());
 
-        for (const name of ['private', 'custom-direct', 'custom-proxy', 'cn', 'geolocation-cn', 'apple', 'geolocation-!cn']) {
+        for (const name of ['private', 'custom-direct', 'custom-proxy', 'cn', 'geolocation-cn', 'apple']) {
             expect(config['rule-providers'][name]).toMatchObject({ behavior: 'domain', format: 'mrs' });
             expect(config.rules.some(rule => rule.startsWith(`RULE-SET,${name},`))).toBe(false);
         }
+        expect(config['rule-providers']).not.toHaveProperty('geolocation-!cn');
         expect(config['rule-providers']).not.toHaveProperty('microsoft');
     });
 

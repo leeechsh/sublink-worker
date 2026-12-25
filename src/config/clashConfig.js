@@ -2,8 +2,8 @@ import { CLASH_RULE_MIRROR_BASE_URL } from './ruleUrls.js';
 
 const ALIDNS_PRIMARY_DOH = 'https://223.5.5.5/dns-query';
 const BOOTSTRAP_DOH = [ALIDNS_PRIMARY_DOH, 'https://223.6.6.6/dns-query'];
-const DOMESTIC_POLICY_DNS = ['system', ALIDNS_PRIMARY_DOH];
-const OVERSEAS_POLICY_DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
+const DIRECT_DOH = BOOTSTRAP_DOH.map(url => `${url}#DIRECT`);
+const OVERSEAS_DOH = ['https://1.1.1.1/dns-query', 'https://8.8.8.8/dns-query'];
 
 /**
  * Clash Configuration
@@ -80,20 +80,17 @@ export const CLASH_CONFIG = {
 		],
 		// Use IP endpoints so bootstrap needs no prior DNS lookup.
 		'default-nameserver': BOOTSTRAP_DOH,
-		'nameserver': [ALIDNS_PRIMARY_DOH, 'https://doh.pub/dns-query'],
+		'nameserver': OVERSEAS_DOH,
 		// Prefer the domestic DNS policy when both custom rule sets contain a domain.
 		'nameserver-policy': {
 			'rule-set:private': ['system'],
-			'rule-set:custom-direct': DOMESTIC_POLICY_DNS,
-			'rule-set:custom-proxy': OVERSEAS_POLICY_DOH,
-			'rule-set:cn,geolocation-cn,apple': DOMESTIC_POLICY_DNS,
-			'rule-set:geolocation-!cn': OVERSEAS_POLICY_DOH
+			'rule-set:custom-direct': DIRECT_DOH,
+			'rule-set:custom-proxy': OVERSEAS_DOH,
+			'rule-set:cn,geolocation-cn,apple': DIRECT_DOH
 		},
 		// Resolve node hostnames before a proxy connection is available.
-		'proxy-server-nameserver': BOOTSTRAP_DOH,
-		'direct-nameserver': DOMESTIC_POLICY_DNS,
-		'direct-nameserver-follow-policy': false
-
+		'proxy-server-nameserver': DIRECT_DOH,
+		'direct-nameserver': DIRECT_DOH
 	},
 		'proxies': [],
 		'proxy-groups': []
